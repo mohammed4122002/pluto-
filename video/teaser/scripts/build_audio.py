@@ -18,7 +18,7 @@ import numpy as np
 from scipy import signal
 
 SR = 48000
-DUR = 30.0
+DUR = 25.0
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUD = os.path.join(ROOT, "public", "audio")
 SRC = os.path.join(AUD, "source", "vo_master_elevenlabs.mp3")
@@ -26,50 +26,6 @@ rng = np.random.default_rng(7)
 
 # ---------------------------------------------------------------- voice-over
 # (id, text, source in/out seconds in the master, target start in the film)
-VO_LINES = [
-    # 30-second cut: the recording plays as recorded (its own pauses, no stretching), offset +0.10 s.
-    ("vo_01", "أنا بعت كام النهارده؟", 0.00, 1.55, 0.10),
-    ("vo_02", "والشهر ده دخلّي كام؟ وهل اللي كسبته غطّى مصاريف المحل؟", 2.50, 6.20, 2.60),
-    ("vo_03", "طب الموظفين… كل واحد سجّل كل حاجة؟ ولا في مبيعات راحت من غير ما تتحسب؟", 6.45, 11.32, 6.55),
-    ("vo_04", "والمخزون؟ أنا عندي عجز قد إيه؟ والفرق ده حصل منين؟", 11.45, 15.10, 11.55),
-    ("vo_05", "طب في الآخر… أنا كسبان فعلًا؟ ولا بخسر وأنا مش واخد بالي؟", 15.15, 19.10, 15.25),
-    ("vo_06", "هو أنا مش عارف أدير شغلي… ولا في حاجة بتحصل من ورايا وأنا مش شايفها؟", 19.20, 23.40, 19.30),
-    ("vo_07", "قريبًا… كل سؤال هيكون ليه إجابة.", 23.78, 26.48, 23.88),
-    ("vo_08", "انتظرونا في…", 26.48, 27.76, 26.58),
-    ("vo_09", "PLUTO ERP SYSTEM.", 27.76, 29.70, 27.86),
-]
-
-# Picture segments of the 30 s cut: [new_start, new_end, offset]; the shot design
-# (camera, acting, walk) is authored on a longer timebase and played at real speed:
-# t_design = t + offset. Same table is used by src/lib/time.ts via timeline.json.
-SEGMENTS = [
-    [0.00, 2.55, 1.90],    # 01 lock-up, face first
-    [2.55, 6.50, 2.65],    # 02 side track
-    [6.50, 11.50, 9.95],   # 03 three-quarter past a lit storefront
-    [11.50, 15.20, 21.95], # 05 face + keys insert (12.00-12.80)
-    [15.20, 19.25, 26.25], # 06 close, camera retreating
-    [19.25, 26.50, 29.20], # 07 closest + hold, «قريبًا…»
-    [26.50, 30.00, 29.50], # 09 black card
-]
-
-
-def extract_vo():
-    out = []
-    for vid, text, a, b, start in VO_LINES:
-        path = os.path.join(AUD, f"{vid}.wav")
-        d = b - a
-        subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", SRC,
-             "-af", f"atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,"
-                    f"afade=t=out:st={d-0.04:.3f}:d=0.04,aresample={SR}",
-             "-ac", "1", "-c:a", "pcm_s16le", path],
-            check=True,
-        )
-        out.append({"id": vid, "file": f"audio/{vid}.wav", "text": text,
-                    "start": start, "duration": round(d, 3)})
-    return out
-
-
 # ---------------------------------------------------------------- helpers
 def t(n):
     return np.arange(n) / SR
@@ -109,6 +65,170 @@ def rms_norm(x, db):
     return x / r * 10 ** (db / 20)
 
 
+# ---------------------------------------------------------------- 25-second plan
+TARGET = 25.0
+# Spoken phrases inside each line, in master seconds (from the recording's energy envelope).
+# «قريبًا…» (23.80–24.45) is removed from the cut.
+LINES = [
+    ("vo_01", "أنا بعت كام النهارده؟", [(0.05, 1.45)]),
+    ("vo_02", "والشهر ده دخلّي كام؟ وهل اللي كسبته غطّى مصاريف المحل؟", [(2.55, 3.75), (4.15, 6.10)]),
+    ("vo_03", "طب الموظفين… كل واحد سجّل كل حاجة؟ ولا في مبيعات راحت من غير ما تتحسب؟", [(6.50, 7.35), (7.75, 9.00), (9.25, 11.27)]),
+    ("vo_04", "والمخزون؟ أنا عندي عجز قد إيه؟ والفرق ده حصل منين؟", [(11.50, 12.15), (12.45, 13.50), (13.70, 15.07)]),
+    ("vo_05", "طب في الآخر… أنا كسبان فعلًا؟ ولا بخسر وأنا مش واخد بالي؟", [(15.20, 16.05), (16.25, 17.25), (17.50, 19.06)]),
+    ("vo_06", "هو أنا مش عارف أدير شغلي… ولا في حاجة بتحصل من ورايا وأنا مش شايفها؟", [(19.30, 20.65), (20.95, 23.30)]),
+    ("vo_07", "كل سؤال هيكون ليه إجابة.", [(24.60, 26.40)]),
+    ("vo_08", "انتظرونا في…", [(26.54, 27.70)]),
+    ("vo_09", "PLUTO ERP SYSTEM.", [(27.78, 29.63)]),
+]
+PAD_IN, PAD_OUT = 0.03, 0.05   # keep consonant attacks / tails
+MAX_INNER = 0.20               # in-line pauses are kept, only tightened
+GAP = 0.14                     # between sentences
+GAP_CARD_IN = 0.15             # end of line 7 → cut to black
+GAP_CARD_L8 = 0.12             # cut → «انتظرونا في…»
+GAP_L8_L9 = 0.08
+HEAD, TAIL = 0.06, 0.40
+
+
+def line_parts(spans):
+    """master pieces to keep: speech spans with padded edges and tightened inner pauses"""
+    parts = []
+    for i, (a, b) in enumerate(spans):
+        a0 = a - (PAD_IN if i == 0 else 0)
+        b0 = b + (PAD_OUT if i == len(spans) - 1 else 0)
+        if i > 0:
+            pa, pb = spans[i - 1][1], a
+            keep = min(pb - pa, MAX_INNER)
+            parts.append(("pause", pa, pa + keep))
+        parts.append(("speech", a0, b0))
+    return parts
+
+
+def plan():
+    raw = [sum(p[2] - p[1] for p in line_parts(sp)) for _, _, sp in LINES]
+    fixed = HEAD + GAP * 5 + GAP_CARD_IN + GAP_CARD_L8 + GAP_L8_L9 + TAIL
+    tempo = sum(raw) / (TARGET - fixed)
+    t = HEAD
+    out = []
+    for i, ((vid, text, spans), r) in enumerate(zip(LINES, raw)):
+        d = r / tempo
+        out.append({"id": vid, "text": text, "spans": spans, "start": round(t, 3), "duration": round(d, 3)})
+        t += d
+        if i < 5:
+            t += GAP
+        elif i == 5:
+            t += GAP
+        elif i == 6:
+            card = t + GAP_CARD_IN
+            t = card + GAP_CARD_L8
+        elif i == 7:
+            t += GAP_L8_L9
+    return tempo, out, round(card, 3)
+
+
+def anchors(vo, tempo):
+    """(master_time, film_time) pairs; film time of any master moment = linear between anchors"""
+    pts = []
+    for v in vo:
+        ft = v["start"]
+        for kind, a, b in line_parts(v["spans"]):
+            pts.append((a, ft))
+            ft += (b - a) / tempo
+            pts.append((b, ft))
+    return pts
+
+
+def mt(pts, m):
+    if m <= pts[0][0]:
+        return pts[0][1] + (m - pts[0][0])
+    for (a, fa), (b, fb) in zip(pts, pts[1:]):
+        if a <= m <= b:
+            return fa if b == a else fa + (m - a) * (fb - fa) / (b - a)
+    return pts[-1][1] + (m - pts[-1][0])
+
+
+def extract_vo(vo, tempo):
+    for v in vo:
+        parts = line_parts(v["spans"])
+        chains, labels = [], []
+        for i, (kind, a, b) in enumerate(parts):
+            if kind == "speech":
+                chains.append(f"[0]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS[p{i}]")
+            else:
+                chains.append(f"anullsrc=r=44100:cl=mono,atrim=0:{b - a:.3f}[p{i}]")
+            labels.append(f"[p{i}]")
+        d = v["duration"]
+        graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(parts)}:v=0:a=1,atempo={tempo:.4f}," \
+            f"afade=t=in:d=0.015,afade=t=out:st={d - 0.03:.3f}:d=0.03,aresample={SR}[out]"
+        path = os.path.join(AUD, f"{v['id']}.wav")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", SRC, "-filter_complex", graph, "-map", "[out]",
+                        "-ac", "1", "-c:a", "pcm_s16le", path], check=True)
+        v["file"] = f"audio/{v['id']}.wav"
+        del v["spans"]
+    return vo
+
+
+TEMPO, VO, CARD = plan()
+PTS = anchors([dict(v) for v in VO], TEMPO)
+M = lambda m: round(mt(PTS, m), 3)  # master time → film time
+S = {v["id"]: v["start"] for v in VO}
+# picture segments [film_start, film_end, design_offset]; design time = film time + offset
+_b2 = 2.0
+_b3 = round(S["vo_03"] - 0.05, 3)
+_b4 = round(S["vo_04"] - 0.05, 3)
+_b5 = round(S["vo_05"] - 0.05, 3)
+_b6 = round(S["vo_06"] - 0.05, 3)
+SEGMENTS = [
+    [0.00, _b2, 1.90],                          # 01 lock-up, face first
+    [_b2, _b3, round(5.20 - _b2, 3)],           # 02 side track
+    [_b3, _b4, round(16.50 - S["vo_03"], 3)],   # 03 three-quarter past a lit storefront
+    [_b4, _b5, round(33.50 - S["vo_04"], 3)],   # 05 face + keys insert
+    [_b5, _b6, round(41.50 - S["vo_05"], 3)],   # 06 close, camera retreating
+    [_b6, CARD, round(48.50 - S["vo_06"], 3)],  # 07 closest
+    [CARD, TARGET, round(56.0 - CARD, 3)],      # 09 black card
+]
+KEYS_FILM = [round(33.95 - SEGMENTS[3][2], 3), round(34.75 - SEGMENTS[3][2], 3)]
+FILM = {
+    "tempo": round(TEMPO, 4),
+    "card": CARD,
+    "cuts": [_b2, _b3, _b4, KEYS_FILM[0], KEYS_FILM[1], _b5, _b6],
+    "keys": KEYS_FILM,
+    "l6pause": [M(20.65), M(20.95)],
+    "tension": [M(19.30), M(23.30)],
+    "heart": M(20.95),
+    "hope": M(24.60),
+    "l8": S["vo_08"],
+    "l9": S["vo_09"],
+    "car": [round(18.6 - SEGMENTS[2][2], 3), round(18.6 - SEGMENTS[2][2] + 4.2, 3)],
+    "chunks": [
+        [M(a), M(b), txt] for a, b, txt in [
+            (0.05, 1.45, 'أنا بعت كام النهارده؟'),
+            (2.55, 3.75, 'والشهر ده دخلّي كام؟'),
+            (4.15, 6.10, 'وهل اللي كسبته غطّى مصاريف المحل؟'),
+            (6.50, 7.35, 'طب الموظفين…'),
+            (7.75, 9.00, 'كل واحد سجّل كل حاجة؟'),
+            (9.25, 11.27, 'ولا في مبيعات راحت من غير ما تتحسب؟'),
+            (11.50, 12.15, 'والمخزون؟'),
+            (12.45, 13.50, 'أنا عندي عجز قد إيه؟'),
+            (13.70, 15.07, 'والفرق ده حصل منين؟'),
+            (15.20, 16.05, 'طب في الآخر…'),
+            (16.25, 17.25, 'أنا كسبان فعلًا؟'),
+            (17.50, 19.06, 'ولا بخسر وأنا مش واخد بالي؟'),
+            (19.30, 20.65, 'هو أنا مش عارف أدير شغلي…'),
+            (20.95, 23.30, 'ولا في حاجة بتحصل من ورايا وأنا مش شايفها؟'),
+            (24.60, 26.40, 'كل سؤال هيكون ليه إجابة.'),
+        ]
+    ],
+    "thoughts": [
+        [M(0.55), M(2.30), "receipt"],
+        [M(4.15), M(6.20), "money"],
+        [max(M(12.45), KEYS_FILM[1] + 0.05), M(15.00), "box"],
+        [M(16.25), M(19.00), "chart"],
+        [M(20.95), M(23.35), "eye"],
+        [M(24.62), round(CARD - 0.1, 3), "bulb"],
+    ],
+}
+
+
 # ---------------------------------------------------------------- street bed
 def street_bed():
     n = int(DUR * SR)
@@ -124,7 +244,7 @@ def street_bed():
     # distant shop neon / fridge hum, very low
     bed += 0.012 * np.sin(2 * np.pi * 100 * tt) + 0.006 * np.sin(2 * np.pi * 150 * tt)
     # car passing far behind during shot 03 (18.6s-22.8s), soft, no sharp onset
-    c0, c1 = 8.65, 12.85
+    c0, c1 = FILM["car"]
     m = (tt >= c0) & (tt < c1)
     u = (tt[m] - c0) / (c1 - c0)
     env = np.sin(np.pi * u) ** 2
@@ -183,7 +303,7 @@ def footsteps(steps):
     n = int(DUR * SR)
     out = np.zeros(n)
     for i, st in enumerate(steps):
-        late = st > 19.3
+        late = st > SEGMENTS[5][0]
         strength = (0.85 + 0.25 * rng.random()) * (0.75 if late else 1.0)
         if i == len(steps) - 1:
             strength *= 0.7  # last step stays calm
@@ -325,11 +445,12 @@ def shimmer(name="shimmer.wav", dur=1.6):
 
 def main():
     os.makedirs(AUD, exist_ok=True)
-    vo = extract_vo()
+    vo = extract_vo([dict(v) for v in VO], TEMPO)
     steps = step_times()
     timeline = {
         "fps": 30,
-        "durationInFrames": 900,
+        "durationInFrames": int(round(TARGET * 30)),
+        "film": FILM,
         "vo": vo,
         "steps": steps,
         "steps_audio": steps_30(steps),
@@ -342,21 +463,21 @@ def main():
             {"id": "door_close", "file": door_close(), "start": 0.45, "gain_db": -16},
             {"id": "lock_click", "file": lock_click(), "start": 0.90, "gain_db": -14},  # click lands at 1.20
             {"id": "door_tug", "file": door_tug(), "start": 1.80, "gain_db": -17},
-            {"id": "keys_pre_cut", "file": keys_jingle("keys_pre_cut.wav", 5, 0.12, 0.7), "start": 11.85, "gain_db": -24},
-            {"id": "keys_flip", "file": keys_jingle("keys_flip.wav", 9, 0.22, 0.8), "start": 12.20, "gain_db": -20},
-            {"id": "keys_grip", "file": keys_jingle("keys_grip.wav", 3, 0.06, 0.5), "start": 21.10, "gain_db": -30},
+            {"id": "keys_pre_cut", "file": keys_jingle("keys_pre_cut.wav", 5, 0.12, 0.7), "start": round(KEYS_FILM[0] - 0.15, 3), "gain_db": -24},
+            {"id": "keys_flip", "file": keys_jingle("keys_flip.wav", 9, 0.22, 0.8), "start": round(KEYS_FILM[0] + 0.2, 3), "gain_db": -20},
+            {"id": "keys_grip", "file": keys_jingle("keys_grip.wav", 3, 0.06, 0.5), "start": round(50.3 - SEGMENTS[5][2], 3), "gain_db": -30},
             # design FX for the captions / thought bubbles / transitions (kept well under the VO)
-            *[{"id": f"whoosh_{i}", "file": whoosh(), "start": round(c - 0.3, 2), "gain_db": -27} for i, c in enumerate([2.55, 6.50, 11.50, 15.20, 19.25])],
-            *[{"id": f"pop_{i}", "file": pop(), "start": c, "gain_db": -25} for i, c in enumerate([0.70, 4.20, 12.90, 16.40, 21.00, 24.60])],
-            {"id": "heartbeat", "file": heartbeat(), "start": 21.0, "gain_db": -16, "dur": 3.0},
-            {"id": "riser", "file": riser(), "start": 24.60, "gain_db": -24, "dur": 1.95},
-            {"id": "boom", "file": boom(), "start": 26.50, "gain_db": -13, "dur": 2.3},
-            {"id": "shimmer", "file": shimmer(), "start": 27.86, "gain_db": -23, "dur": 1.7},
+            *[{"id": f"whoosh_{i}", "file": whoosh(), "start": round(c - 0.3, 2), "gain_db": -27} for i, c in enumerate([_b2, _b3, _b4, _b5, _b6])],
+            *[{"id": f"pop_{i}", "file": pop(), "start": c, "gain_db": -25} for i, c in enumerate([round(th[0], 3) for th in FILM["thoughts"]])],
+            {"id": "heartbeat", "file": heartbeat(), "start": FILM["heart"], "gain_db": -16, "dur": 3.0},
+            {"id": "riser", "file": riser(), "start": round(CARD - 1.9, 3), "gain_db": -24, "dur": 1.95},
+            {"id": "boom", "file": boom(), "start": CARD, "gain_db": -13, "dur": 2.3},
+            {"id": "shimmer", "file": shimmer(), "start": S["vo_09"], "gain_db": -23, "dur": 1.7},
         ],
     }
     with open(os.path.join(ROOT, "src", "timeline.json"), "w", encoding="utf-8") as f:
         json.dump(timeline, f, ensure_ascii=False, indent=2)
-    print("steps:", len(steps), "last:", steps[-1])
+    print("tempo:", round(TEMPO, 4), "card:", CARD, "segments:", SEGMENTS)
     for v in vo:
         print(v["id"], v["start"], "->", round(v["start"] + v["duration"], 2))
 

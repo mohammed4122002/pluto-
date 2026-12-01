@@ -1,16 +1,14 @@
 import React from 'react';
 import {clamp, ramp} from './lib/time';
+import timeline from './timeline.json';
 
 /** Thought bubbles that pop out of the man's head from time to time (film time, 30 s cut). */
 export type Icon = 'receipt' | 'money' | 'box' | 'chart' | 'eye' | 'bulb';
-export const THOUGHTS: {start: number; end: number; icon: Icon}[] = [
-  {start: 0.7, end: 2.35, icon: 'receipt'}, // «أنا بعت كام النهارده؟»
-  {start: 4.2, end: 6.3, icon: 'money'}, // «غطّى مصاريف المحل؟»
-  {start: 12.9, end: 15.0, icon: 'box'}, // «عندي عجز قد إيه؟»
-  {start: 16.4, end: 19.0, icon: 'chart'}, // «كسبان … ولا بخسر؟»
-  {start: 21.0, end: 23.4, icon: 'eye'}, // «من ورايا وأنا مش شايفها؟»
-  {start: 24.6, end: 26.4, icon: 'bulb'}, // «قريبًا… كل سؤال هيكون ليه إجابة.»
-];
+export const THOUGHTS: {start: number; end: number; icon: Icon}[] = timeline.film.thoughts.map(([start, end, icon]) => ({
+  start: Number(start),
+  end: Number(end),
+  icon: icon as Icon,
+}));
 
 // overshoot ease
 const back = (u: number) => {

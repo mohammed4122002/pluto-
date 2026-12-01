@@ -1,7 +1,7 @@
 import timeline from '../timeline.json';
 
 export const FPS = 30;
-export const TOTAL_FRAMES = 900; // 30.00 s
+export const TOTAL_FRAMES = timeline.durationInFrames; // 25.00 s
 export const TL = timeline;
 
 /** 30 s cut → shot-design timebase (played at real speed, offset per segment). */

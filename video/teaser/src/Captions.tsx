@@ -7,30 +7,15 @@ import {clamp, ramp} from './lib/time';
  * Each chunk is a spoken phrase between the recording's own pauses; words rise in one by one
  * across the phrase, key words are set in amber.
  */
+import timeline from './timeline.json';
+
 type Chunk = {start: number; end: number; text: string};
-const C = (start: number, end: number, text: string): Chunk => ({start: start + 0.1, end: end + 0.1, text});
+const CARD = timeline.film.card;
 
-// timings = phrase boundaries in the master recording (+0.10 s offset of the cut)
-export const CHUNKS: Chunk[] = [
-  C(0.05, 1.45, 'أنا بعت كام النهارده؟'),
-  C(2.55, 3.75, 'والشهر ده دخلّي كام؟'),
-  C(4.15, 6.05, 'وهل اللي كسبته غطّى مصاريف المحل؟'),
-  C(6.5, 7.35, 'طب الموظفين…'),
-  C(7.75, 9.0, 'كل واحد سجّل كل حاجة؟'),
-  C(9.25, 11.25, 'ولا في مبيعات راحت من غير ما تتحسب؟'),
-  C(11.5, 12.15, 'والمخزون؟'),
-  C(12.45, 13.5, 'أنا عندي عجز قد إيه؟'),
-  C(13.7, 14.8, 'والفرق ده حصل منين؟'),
-  C(15.2, 16.05, 'طب في الآخر…'),
-  C(16.25, 17.25, 'أنا كسبان فعلًا؟'),
-  C(17.5, 18.9, 'ولا بخسر وأنا مش واخد بالي؟'),
-  C(19.3, 20.65, 'هو أنا مش عارف أدير شغلي…'),
-  C(20.95, 23.2, 'ولا في حاجة بتحصل من ورايا وأنا مش شايفها؟'),
-  C(23.85, 24.4, 'قريبًا…'),
-  C(24.65, 26.3, 'كل سؤال هيكون ليه إجابة.'),
-];
+// phrase boundaries in film time (built by scripts/build_audio.py from the recording's pauses)
+export const CHUNKS: Chunk[] = timeline.film.chunks.map(([start, end, text]) => ({start: Number(start), end: Number(end), text: String(text)}));
 
-const KEY = ['كام', 'كام؟', 'مصاريف', 'الموظفين…', 'مبيعات', 'المخزون؟', 'والمخزون؟', 'عجز', 'الفرق', 'والفرق', 'كسبان', 'بخسر', 'أدير', 'ورايا', 'قريبًا…', 'إجابة.'];
+const KEY = ['كام', 'كام؟', 'مصاريف', 'الموظفين…', 'مبيعات', 'المخزون؟', 'والمخزون؟', 'عجز', 'الفرق', 'والفرق', 'كسبان', 'بخسر', 'أدير', 'ورايا', 'إجابة.'];
 
 const Word: React.FC<{w: string; appear: number; t: number; hope: boolean}> = ({w, appear, t, hope}) => {
   const u = clamp((t - appear) / 0.22);
@@ -73,18 +58,18 @@ const Word: React.FC<{w: string; appear: number; t: number; hope: boolean}> = ({
 export const Captions: React.FC<{t: number}> = ({t}) => {
   const idx = CHUNKS.findIndex((c, i) => {
     const next = CHUNKS[i + 1];
-    const until = next ? Math.min(next.start - 0.05, c.end + 0.6) : c.end + 0.4;
+    const until = next ? Math.min(next.start - 0.05, c.end + 0.6) : Math.min(c.end + 0.4, CARD);
     return t >= c.start - 0.05 && t < until;
   });
-  const bandOn = ramp(t, 0, 0.3) * (1 - ramp(t, 26.2, 26.5));
+  const bandOn = ramp(t, 0, 0.3) * (1 - ramp(t, CARD - 0.3, CARD));
   if (idx < 0) return <AbsoluteFill style={{pointerEvents: 'none'}}><Band o={bandOn} /></AbsoluteFill>;
   const c = CHUNKS[idx];
   const next = CHUNKS[idx + 1];
-  const until = next ? Math.min(next.start - 0.05, c.end + 0.6) : c.end + 0.4;
+  const until = next ? Math.min(next.start - 0.05, c.end + 0.6) : Math.min(c.end + 0.4, CARD);
   const out = ramp(t, until - 0.14, until);
   const words = c.text.split(' ');
   const span = Math.max(0.25, (c.end - c.start) * 0.82);
-  const hope = c.start >= 23.9;
+  const hope = c.start >= timeline.film.hope - 0.05;
   return (
     <AbsoluteFill style={{pointerEvents: 'none'}}>
       <Band o={bandOn} />

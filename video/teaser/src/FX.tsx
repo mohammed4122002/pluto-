@@ -1,13 +1,16 @@
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {bump, clamp, ramp} from './lib/time';
+import timeline from './timeline.json';
+
+const F = timeline.film;
 
 const rnd = (i: number) => {
   const x = Math.sin(i * 91.7 + 17.3) * 43758.5453;
   return x - Math.floor(x);
 };
 
-export const CUTS = [2.55, 6.5, 11.5, 12.0, 12.8, 15.2, 19.25];
+export const CUTS: number[] = F.cuts;
 
 /** short push-in that settles after each cut (film time) */
 export const cutPunch = (tc: number) => {
@@ -16,14 +19,14 @@ export const cutPunch = (tc: number) => {
   return 1 + 0.035 * p;
 };
 
-const HEART = [21.0, 21.82, 22.64];
+const HEART = [F.heart, F.heart + 0.82, F.heart + 1.64];
 
 /** dust in the street light, tension vignette (line 6), warm hope light («قريبًا…») */
 export const FX: React.FC<{tc: number}> = ({tc}) => {
-  const tension = ramp(tc, 19.3, 20.2) * (1 - ramp(tc, 23.6, 24.3));
+  const tension = ramp(tc, F.tension[0], F.tension[0] + 0.8) * (1 - ramp(tc, F.tension[1] + 0.1, F.tension[1] + 0.6));
   let beat = 0;
   for (const h of HEART) beat = Math.max(beat, bump(tc, h, h + 0.04, h + 0.08, h + 0.3), 0.7 * bump(tc, h + 0.22, h + 0.26, h + 0.3, h + 0.5));
-  const hope = ramp(tc, 23.9, 25.0) * (1 - ramp(tc, 26.2, 26.5));
+  const hope = ramp(tc, F.hope, F.hope + 1.0) * (1 - ramp(tc, F.card - 0.3, F.card));
   return (
     <AbsoluteFill style={{pointerEvents: 'none'}}>
       {/* dust motes */}

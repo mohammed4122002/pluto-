@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {clamp, ramp} from './lib/time';
+import {clamp, ramp, TL} from './lib/time';
 
 const BLUE = '#2b8cff';
 
@@ -9,15 +9,19 @@ const BLUE = '#2b8cff';
  * «انتظرونا في…» rises in as it is spoken, then «PLUTO ERP System» lands on the
  * spoken «PLUTO ERP SYSTEM» with a brand-blue glow, light sweep and the logo's side rules.
  */
-export const EndCard: React.FC<{t: number}> = ({t}) => {
-  const a = ramp(t, 56.08, 56.45);
-  const ar2 = ramp(t, 56.4, 56.75);
-  const e = clamp((t - 57.36) / 0.45);
+export const EndCard: React.FC<{t: number}> = ({t: td}) => {
+  // work in film time; the words land when they are spoken
+  const t = td - TL.segments[TL.segments.length - 1][2];
+  const L8 = TL.film.l8;
+  const L9 = TL.film.l9;
+  const a = ramp(t, L8, L8 + 0.37);
+  const ar2 = ramp(t, L8 + 0.32, L8 + 0.67);
+  const e = clamp((t - L9) / 0.45);
   const eOut = 1 - Math.pow(1 - e, 3);
-  const sweep = ramp(t, 57.55, 58.4);
-  const rules = ramp(t, 57.6, 58.2);
-  const flash = Math.max(0, 1 - Math.abs(t - 57.4) / 0.25) * 0.18;
-  const pulse = 0.85 + 0.15 * Math.sin((t - 57.4) * 3);
+  const sweep = ramp(t, L9 + 0.2, L9 + 1.05);
+  const rules = ramp(t, L9 + 0.25, L9 + 0.85);
+  const flash = Math.max(0, 1 - Math.abs(t - L9 - 0.04) / 0.25) * 0.18;
+  const pulse = 0.85 + 0.15 * Math.sin((t - L9) * 3);
   return (
     <AbsoluteFill style={{background: '#000', alignItems: 'center', justifyContent: 'center'}}>
       {/* faint blue halo after the name lands */}

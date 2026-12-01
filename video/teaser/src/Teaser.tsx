@@ -156,7 +156,7 @@ const poseAt = (t: number): Pose => {
   p.breath = lerp(p.breath, 0.85, bump(t, 49.8, 49.95, 50.15, 50.4));
   p.grip = ramp(t, 50.2, 50.6);
   // short silence, then «قريبًا… كل سؤال هيكون ليه إجابة.»: the doubt eases, eyes lift to the road
-  const settle = ramp(t, 52.9, 53.8);
+  const settle = ramp(t, 51.85, 52.6);
   p.brow = lerp(p.brow, 0.15, settle);
   p.jaw = lerp(p.jaw, 0, settle);
   p.gazeY = -0.18 * settle;
@@ -272,14 +272,15 @@ const dbToGain = (db: number) => Math.pow(10, db / 20);
 const streetDb = (t: number) => {
   const v = voActive(t);
   let db = lerp(-9, -18, v); // 14-20 dB under the VO while a line plays
-  db -= 2 * ramp(t, 15.2, 19.25); // closer, quieter in the last questions
-  db -= 3 * bump(t, 20.7, 20.8, 21.0, 21.2); // street eases on the pause in line 6
-  db = lerp(db, -60, ramp(t, 25.7, 26.5)); // near-silence at the cut to black
-  return t >= 26.5 ? -120 : db;
+  const F = TL.film;
+  db -= 2 * ramp(t, TL.segments[4][0], TL.segments[5][0]); // closer, quieter in the last questions
+  db -= 3 * bump(t, F.l6pause[0], F.l6pause[0] + 0.08, F.l6pause[1], F.l6pause[1] + 0.15); // eases on the pause in line 6
+  db = lerp(db, -60, ramp(t, F.card - 0.8, F.card)); // near-silence at the cut to black
+  return t >= F.card ? -120 : db;
 };
 const stepsDb = (t: number) => {
   const v = voActive(t);
-  return t >= 26.5 ? -120 : lerp(-11, -16, v) - 2 * ramp(t, 19.25, 23.5);
+  return t >= TL.film.card ? -120 : lerp(-11, -16, v) - 2 * ramp(t, TL.segments[5][0], TL.film.card - 0.5);
 };
 
 const AudioMix: React.FC = () => (
