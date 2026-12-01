@@ -152,6 +152,12 @@ const poseAt = (t: number): Pose => {
   // held breath at the pause after «اتسرقت»
   p.breath = lerp(p.breath, 0.85, bump(t, 49.8, 49.95, 50.15, 50.4));
   p.grip = ramp(t, 50.2, 50.6);
+  // short silence, then «قريبًا… كل سؤال هيكون ليه إجابة.»: the doubt eases, eyes lift to the road
+  const settle = ramp(t, 52.9, 53.8);
+  p.brow = lerp(p.brow, 0.15, settle);
+  p.jaw = lerp(p.jaw, 0, settle);
+  p.gazeY = -0.18 * settle;
+  p.gazeX = lerp(p.gazeX, -0.65, settle);
   if (t >= 55) {
     p.breath = 0.5 + 0.12 * Math.sin((t - 55) * 5);
   }
@@ -252,7 +258,7 @@ const streetDb = (t: number) => {
   let db = lerp(-9, -18, v); // 14-20 dB under the VO while a question plays
   db -= 2 * ramp(t, 40, 47.5); // closer, quieter in the last questions
   db -= 3 * bump(t, 49.8, 49.95, 50.1, 50.35); // street eases on the pause after «اتسرقت»
-  db = lerp(db, -60, ramp(t, 55, 56)); // near-silence by 56.0
+  db = lerp(db, -60, ramp(t, 55.2, 56)); // near-silence by 56.0
   return t >= 56 ? -120 : db;
 };
 const stepsDb = (t: number) => {

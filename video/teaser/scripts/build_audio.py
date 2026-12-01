@@ -28,15 +28,17 @@ rng = np.random.default_rng(7)
 # (id, text, source in/out seconds in the master, target start in the film)
 VO_LINES = [
     ("vo_01", "أنا بعت كام النهارده؟", 0.00, 1.55, 5.80),
-    ("vo_02", "طب اللي دخل الشهر ده… غطّى مصاريف المحل ولا لأ؟", 2.50, 6.20, 16.50),
-    ("vo_03", "والموظفين… سجّلوا كل البيعات؟ ولا في حاجة ما اتسجّلتش؟", 6.45, 11.32, 26.00),
-    ("vo_04", "طب العجز كام بالظبط؟ والفرق ده جه منين؟", 11.45, 15.10, 33.50),
-    ("vo_05", "أنا محتاج أعرف… أنا كسبت ولا خسرت؟", 15.15, 19.10, 41.50),
-    ("vo_06", "أنا اتسرقت… ولا إيه اللي حصل معايا؟", 19.20, 23.40, 48.50),
-    ("vo_07", "انتظرونا في PLUTO ERP System", 23.78, 26.46, 56.20),
+    ("vo_02", "والشهر ده دخلّي كام؟ وهل اللي كسبته غطّى مصاريف المحل؟", 2.50, 6.20, 16.50),
+    ("vo_03", "طب الموظفين… كل واحد سجّل كل حاجة؟ ولا في مبيعات راحت من غير ما تتحسب؟", 6.45, 11.32, 26.00),
+    ("vo_04", "والمخزون؟ أنا عندي عجز قد إيه؟ والفرق ده حصل منين؟", 11.45, 15.10, 33.50),
+    ("vo_05", "طب في الآخر… أنا كسبان فعلًا؟ ولا بخسر وأنا مش واخد بالي؟", 15.15, 19.10, 41.50),
+    ("vo_06", "هو أنا مش عارف أدير شغلي… ولا في حاجة بتحصل من ورايا وأنا مش شايفها؟", 19.20, 23.40, 48.50),
+    ("vo_07", "قريبًا… كل سؤال هيكون ليه إجابة.", 23.78, 26.48, 53.20),
+    ("vo_08", "انتظرونا في…", 26.48, 27.76, 56.20),
+    # keeps the recording's own 0.1 s gap after «انتظرونا في…»
+    ("vo_09", "PLUTO ERP SYSTEM.", 27.76, 29.70, 57.48),
 ]
-# The master also holds two short extra takes after line 7 (26.54-27.70s and
-# 27.80-29.63s). They are not used in the cut.
+# Cut points are the recording's own digital-silence joins; no line or pause is time-stretched.
 
 
 def extract_vo():
@@ -45,8 +47,9 @@ def extract_vo():
         path = os.path.join(AUD, f"{vid}.wav")
         d = b - a
         subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", SRC, "-ss", f"{a}", "-t", f"{d}",
-             "-af", f"afade=t=in:d=0.02,afade=t=out:st={d-0.04:.3f}:d=0.04,aresample={SR}",
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", SRC,
+             "-af", f"atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,"
+                    f"afade=t=out:st={d-0.04:.3f}:d=0.04,aresample={SR}",
              "-ac", "1", "-c:a", "pcm_s16le", path],
             check=True,
         )

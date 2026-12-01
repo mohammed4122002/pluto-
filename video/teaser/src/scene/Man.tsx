@@ -110,127 +110,124 @@ export const Keys: React.FC<{x: number; y: number; spin: number; glint: number}>
 
 export const Head: React.FC<{pose: Pose}> = ({pose}) => {
   const {gazeX, gazeY, blink, brow, jaw, key, keyColor, rim, rimColor} = pose;
-  const k = clamp(key, 0, 1.4);
-  const skinLit = mix(SKIN.mid, mix(SKIN.lit, keyColor, 0.25), k);
-  const skinMid = mix(SKIN.dark, SKIN.mid, 0.35 + 0.55 * Math.min(k, 1));
-  const skinShadow = mix('#1a0f0a', SKIN.dark, 0.6 + 0.4 * Math.min(k, 1));
+  const kk = clamp(key, 0, 1);
+  // flat, cel-shaded palette (wheat skin) — exposure stays steady, light only tints it
+  const skin = mix('#a8724e', mix('#d39a6e', keyColor, 0.18), 0.45 + 0.55 * kk);
+  const skinShade = mix('#7a4d33', '#9c6644', 0.5 * kk);
+  const skinDeep = '#5b3824';
+  const hair = '#151010';
+  const hairHi = mix('#2e2522', keyColor, 0.12);
+  const beard = '#2a1c16';
   const gx = clamp(gazeX, -1, 1);
   const gy = clamp(gazeY, -1, 1);
   const lid = clamp(blink + Math.max(0, gy) * 0.35, 0, 1);
   const bk = clamp(brow);
   const jw = clamp(jaw);
-  const FACE =
-    'M 178 92 C 146 104 130 140 128 182 C 127 200 126 212 122 224 C 128 240 128 256 121 276 L 108 304 C 110 314 120 318 133 316 C 131 328 133 338 139 350 C 138 370 145 392 166 410 C 205 428 252 402 288 350 C 296 330 300 314 302 300 C 326 240 322 150 284 106 C 256 82 210 80 178 92 Z';
+
+  const HEAD = 'M 222 74 C 314 72 374 148 374 248 C 374 330 334 402 272 434 C 246 448 206 450 180 438 C 116 408 80 330 80 248 C 80 148 132 76 222 74 Z';
   const HAIR =
-    'M 140 150 C 138 100 180 64 236 64 C 302 64 344 110 338 188 C 336 222 330 248 322 264 C 316 238 308 216 298 206 C 302 172 290 142 262 130 C 222 114 180 128 140 150 Z';
-  const eyeN = 'M 186 241 C 196 231 216 231 229 240 C 217 249 198 250 186 241 Z';
-  const eyeF = 'M 136 243 C 141 236 152 236 159 242 C 151 248 142 248 136 243 Z';
+    'M 80 236 C 66 122 142 42 238 40 C 326 38 390 98 386 192 C 385 232 378 262 368 286 L 352 286 C 354 236 342 198 316 178 C 284 156 238 158 200 148 C 154 138 112 168 98 236 Z';
+  const EAR = 'M 352 232 C 386 222 400 262 388 296 C 380 318 360 324 348 314 Z';
+  const eyes = [
+    {cx: 232, cy: 262, rx: 21, ry: 15, ir: 11, gxs: 8},
+    {cx: 146, cy: 262, rx: 15, ry: 13, ir: 9, gxs: 5},
+  ];
   return (
     <g>
       <defs>
-        <clipPath id="faceClip">
-          <path d={FACE} />
+        <clipPath id="headClip">
+          <path d={HEAD} />
         </clipPath>
-        <clipPath id="eyeN">
-          <path d={eyeN} />
-        </clipPath>
-        <clipPath id="eyeF">
-          <path d={eyeF} />
-        </clipPath>
-        <linearGradient id="faceShade" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor={skinLit} />
-          <stop offset="0.45" stopColor={skinLit} />
-          <stop offset="0.72" stopColor={skinMid} />
-          <stop offset="1" stopColor={skinShadow} />
-        </linearGradient>
-        <radialGradient id="cheekLight" cx="0.38" cy="0.52" r="0.35">
-          <stop offset="0" stopColor={keyColor} stopOpacity={0.22 * k} />
-          <stop offset="1" stopColor={keyColor} stopOpacity={0} />
-        </radialGradient>
+        {eyes.map((e, i) => (
+          <clipPath key={i} id={`eye${i}`}>
+            <ellipse cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} />
+          </clipPath>
+        ))}
       </defs>
-      {/* rim (behind-right light) */}
+
+      {/* rim light */}
       <g transform="translate(7 -3)" opacity={rim}>
-        <path d={FACE} fill={rimColor} />
+        <path d={HEAD} fill={rimColor} />
         <path d={HAIR} fill={rimColor} />
-        <path d="M 292 250 C 318 238 330 262 322 292 C 316 318 300 322 290 312 Z" fill={rimColor} />
+        <path d={EAR} fill={rimColor} />
       </g>
+
       {/* neck */}
-      <path d="M 180 380 L 176 486 L 292 486 L 286 340 Z" fill={skinShadow} />
-      <path d="M 180 392 L 178 470 L 214 476 L 210 410 Z" fill={skinMid} opacity={0.55} />
-      {/* face */}
-      <path d={FACE} fill="url(#faceShade)" />
-      <g clipPath="url(#faceClip)">
-        <rect x={100} y={80} width={240} height={360} fill="url(#cheekLight)" />
-        {/* jaw / under-chin shadow */}
-        <path d="M 150 400 C 200 430 260 400 300 330 L 320 430 L 140 440 Z" fill={skinShadow} opacity={0.55} />
-        {/* eye socket shade */}
-        <ellipse cx={208} cy={236} rx={30} ry={16} fill={skinShadow} opacity={0.16} />
-        {/* cheekbone highlight */}
-        <ellipse cx={190} cy={282} rx={30} ry={14} fill={skinLit} opacity={0.35 * k} />
-        {/* nose side shadow */}
-        <path d="M 150 314 C 160 300 170 276 174 248 C 180 280 178 302 162 322 Z" fill={skinShadow} opacity={0.35} />
-        {/* masseter tension */}
-        <path d="M 262 318 C 272 340 270 360 258 378" stroke={skinShadow} strokeWidth={6} fill="none" opacity={0.15 + jw * 0.45} />
-        {/* stubble + trimmed beard */}
-        <path
-          d="M 136 340 C 150 344 170 344 200 340 C 232 334 262 316 294 300 C 292 340 262 396 215 416 C 190 424 165 416 152 400 C 140 384 136 366 139 352 Z"
-          fill="#1e1510"
-          opacity={0.38}
-        />
-        <path d="M 294 296 C 300 270 300 240 296 222 L 286 224 C 290 250 290 274 286 300 Z" fill="#1e1510" opacity={0.55} />
-        <path d={`M 133 ${326} C 150 ${319} 176 ${322} 194 ${331} C 178 336 150 334 134 331 Z`} fill="#140d09" opacity={0.65} />
-      </g>
-      {/* hair */}
-      <path d={HAIR} fill="#0c0908" />
-      <path d="M 160 120 C 200 96 260 92 300 120" stroke="#2a2420" strokeWidth={5} fill="none" opacity={0.5} />
+      <path d="M 184 400 L 182 520 L 312 520 L 316 380 Z" fill={skinShade} />
+      <path d="M 184 410 C 220 446 270 446 316 404 L 316 450 C 270 476 220 470 184 446 Z" fill={skinDeep} opacity={0.55} />
+
       {/* ear */}
-      <path d="M 292 250 C 318 238 330 262 322 292 C 316 318 300 322 290 312 Z" fill={skinMid} />
-      <path d="M 300 262 C 312 262 314 282 306 296" stroke={skinShadow} strokeWidth={4} fill="none" />
-      {/* nose ridge + nostril */}
-      <path d="M 172 236 C 162 258 130 288 113 302" stroke={skinLit} strokeWidth={4} fill="none" opacity={0.35 + 0.3 * k} />
-      <path d="M 126 312 C 134 305 146 305 151 313 C 146 320 136 320 130 318" stroke={skinShadow} strokeWidth={4} fill="none" />
-      {/* mouth */}
+      <path d={EAR} fill={skinShade} />
+      <path d="M 360 250 C 378 250 382 280 368 296" stroke={skinDeep} strokeWidth={6} fill="none" strokeLinecap="round" />
+
+      {/* head */}
+      <path d={HEAD} fill={skin} />
+      <g clipPath="url(#headClip)">
+        {/* cel shadow: near side of the face, turned away from the key light */}
+        <path d="M 286 120 C 340 170 352 250 340 320 C 330 380 300 420 262 448 L 400 448 L 400 100 Z" fill={skinShade} />
+        {/* soft blush / warmth on the lit cheek */}
+        <ellipse cx={150} cy={308} rx={34} ry={20} fill="#c9714f" opacity={0.18} />
+        {/* trimmed beard (solid, stylised) */}
+        <path
+          d="M 370 300 C 366 372 326 432 252 448 C 208 456 162 442 132 408 C 116 390 106 372 102 356 C 130 384 168 394 200 392 C 252 388 306 356 344 304 Z"
+          fill={beard}
+          opacity={0.8}
+        />
+        {/* sideburn */}
+        <path d="M 340 236 L 356 236 L 358 300 L 340 296 Z" fill={beard} opacity={0.92} />
+      </g>
+
+      {/* nose: simple shape pointing toward screen-left */}
+      <path d="M 192 248 C 184 284 168 302 152 310 C 160 324 186 326 204 316 C 206 296 202 270 192 248 Z" fill={skinShade} />
+      <path d="M 152 310 C 160 324 186 326 204 316" stroke={skinDeep} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.6} />
+
+      {/* mustache + mouth */}
+      <path d="M 134 340 C 158 322 212 320 240 336 C 220 346 200 344 188 342 C 172 346 154 348 134 340 Z" fill={beard} />
       <path
-        d={`M ${146 + jw * 2} ${353 - jw} C 160 ${357 - jw * 2} 178 ${357 - jw * 2} ${196 - jw * 4} ${352 - jw}`}
-        stroke="#3b221a"
-        strokeWidth={4}
+        d={`M ${160 + jw * 4} ${360 - jw} Q ${188} ${368 - jw * 6} ${218 - jw * 4} ${358 - jw}`}
+        stroke="#6b3324"
+        strokeWidth={7 - jw * 2}
         fill="none"
         strokeLinecap="round"
       />
-      <path d={`M 152 362 C 165 ${368 - jw * 2} 182 ${368 - jw * 2} 192 362`} stroke={skinLit} strokeWidth={3} fill="none" opacity={0.3} />
+
       {/* eyes */}
-      {[
-        {path: eyeN, clip: 'url(#eyeN)', cx: 207, cy: 240, r: 7.5, gxs: 9, w: [186, 229]},
-        {path: eyeF, clip: 'url(#eyeF)', cx: 148, cy: 242, r: 5.5, gxs: 5.5, w: [136, 159]},
-      ].map((e, i) => (
-        <g key={i}>
-          <path d={e.path} fill="#d8cfc4" />
-          <g clipPath={e.clip}>
-            <circle cx={e.cx + gx * e.gxs} cy={e.cy + gy * 3} r={e.r} fill="#2b1a10" />
-            <circle cx={e.cx + gx * e.gxs} cy={e.cy + gy * 3} r={e.r * 0.48} fill="#070403" />
-            <circle cx={e.cx + gx * e.gxs - e.r * 0.35} cy={e.cy + gy * 3 - e.r * 0.4} r={e.r * 0.28} fill="#fffaf0" opacity={0.95} />
-            {/* upper lid */}
-            <rect x={e.w[0] - 4} y={e.cy - 14} width={e.w[1] - e.w[0] + 8} height={4 + lid * 18} fill={skinMid} />
+      {eyes.map((e, i) => {
+        const ix = e.cx + gx * e.gxs;
+        const iy = e.cy + gy * 4;
+        return (
+          <g key={i}>
+            <ellipse cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} fill="#f3ece2" />
+            <g clipPath={`url(#eye${i})`}>
+              <circle cx={ix} cy={iy} r={e.ir} fill="#3b2314" />
+              <circle cx={ix} cy={iy} r={e.ir * 0.55} fill="#0b0605" />
+              <circle cx={ix - e.ir * 0.35} cy={iy - e.ir * 0.4} r={e.ir * 0.3} fill="#ffffff" />
+              {/* upper lid: drops with blink / looking down */}
+              <rect x={e.cx - e.rx - 2} y={e.cy - e.ry - 2} width={e.rx * 2 + 4} height={4 + lid * (e.ry * 2 + 2)} fill={skin} />
+            </g>
+            <path
+              d={`M ${e.cx - e.rx - 2} ${e.cy - 2 + lid * e.ry} Q ${e.cx} ${e.cy - e.ry - 6 + lid * (e.ry * 2 + 4)} ${e.cx + e.rx + 2} ${e.cy - 4 + lid * e.ry}`}
+              stroke={hair}
+              strokeWidth={i === 0 ? 5 : 4}
+              fill="none"
+              strokeLinecap="round"
+            />
           </g>
-          <path d={e.path} fill="none" stroke="#1a100b" strokeWidth={i === 0 ? 2.5 : 2} />
-          <path
-            d={`M ${e.w[0]} ${e.cy + 1 - 9 + lid * 9} Q ${(e.w[0] + e.w[1]) / 2} ${e.cy - 11 + lid * 14} ${e.w[1]} ${e.cy - 8 + lid * 9}`}
-            stroke="#120a07"
-            strokeWidth={i === 0 ? 3.5 : 2.5}
-            fill="none"
-          />
-        </g>
-      ))}
-      {/* brows: inner ends drop & draw together when knitted */}
-      <path
-        d={`M ${184 - bk * 2} ${220 + bk * 5} C 198 ${210 + bk * 2} 220 208 238 214`}
-        stroke="#0f0a08"
-        strokeWidth={8}
-        fill="none"
-        strokeLinecap="round"
-      />
-      <path d={`M 134 222 C 140 214 152 ${212 + bk * 2} ${162 + bk * 2} ${216 + bk * 5}`} stroke="#0f0a08" strokeWidth={6} fill="none" strokeLinecap="round" />
-      <path d="M 176 226 C 178 222 180 220 182 222" stroke={skinShadow} strokeWidth={2} fill="none" opacity={bk * 0.8} />
+        );
+      })}
+
+      {/* brows: solid, rounded; inner heads lower and pull together when knitted */}
+      <g transform={`rotate(${-6 + bk * 14} ${208} ${226})`}>
+        <rect x={204 - bk * 4} y={218 + bk * 6} width={62} height={14} rx={7} fill={hair} />
+      </g>
+      <g transform={`rotate(${8 - bk * 14} ${170} ${228})`}>
+        <rect x={120} y={220 + bk * 6} width={50 + bk * 4} height={12} rx={6} fill={hair} />
+      </g>
+
+      {/* hair */}
+      <path d={HAIR} fill={hair} />
+      <path d="M 150 96 C 196 66 270 62 330 96 C 290 84 210 82 150 96 Z" fill={hairHi} />
+      <path d="M 120 128 C 150 100 186 88 216 86" stroke={hairHi} strokeWidth={6} fill="none" strokeLinecap="round" opacity={0.7} />
     </g>
   );
 };
@@ -346,6 +343,12 @@ export const Man: React.FC<{pose: Pose; showKeys?: boolean}> = ({pose, showKeys 
       )}
       <g transform={`translate(0 ${-breath * 8}) rotate(${tilt} 230 470)`}>
         <Head pose={pose} />
+      </g>
+      <g transform={`translate(0 ${-breath * 6})`}>
+        <path d="M 176 490 C 210 520 290 520 324 490 L 330 540 L 170 540 Z" fill={tee} />
+        <path d="M 176 490 C 210 520 290 520 324 490 L 328 504 C 292 538 208 538 172 504 Z" fill={mix(TEE.dark, tee, 0.6)} />
+        <path d="M 150 520 C 150 496 160 482 174 476 L 196 532 L 164 560 Z" fill={oliveLit} />
+        <path d="M 324 472 C 344 478 360 496 366 520 L 338 560 L 320 524 Z" fill={olive} />
       </g>
     </g>
   );
