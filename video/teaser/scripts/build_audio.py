@@ -18,7 +18,7 @@ import numpy as np
 from scipy import signal
 
 SR = 48000
-DUR = 60.0
+DUR = 30.0
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUD = os.path.join(ROOT, "public", "audio")
 SRC = os.path.join(AUD, "source", "vo_master_elevenlabs.mp3")
@@ -27,18 +27,30 @@ rng = np.random.default_rng(7)
 # ---------------------------------------------------------------- voice-over
 # (id, text, source in/out seconds in the master, target start in the film)
 VO_LINES = [
-    ("vo_01", "أنا بعت كام النهارده؟", 0.00, 1.55, 5.80),
-    ("vo_02", "والشهر ده دخلّي كام؟ وهل اللي كسبته غطّى مصاريف المحل؟", 2.50, 6.20, 16.50),
-    ("vo_03", "طب الموظفين… كل واحد سجّل كل حاجة؟ ولا في مبيعات راحت من غير ما تتحسب؟", 6.45, 11.32, 26.00),
-    ("vo_04", "والمخزون؟ أنا عندي عجز قد إيه؟ والفرق ده حصل منين؟", 11.45, 15.10, 33.50),
-    ("vo_05", "طب في الآخر… أنا كسبان فعلًا؟ ولا بخسر وأنا مش واخد بالي؟", 15.15, 19.10, 41.50),
-    ("vo_06", "هو أنا مش عارف أدير شغلي… ولا في حاجة بتحصل من ورايا وأنا مش شايفها؟", 19.20, 23.40, 48.50),
-    ("vo_07", "قريبًا… كل سؤال هيكون ليه إجابة.", 23.78, 26.48, 53.20),
-    ("vo_08", "انتظرونا في…", 26.48, 27.76, 56.20),
-    # keeps the recording's own 0.1 s gap after «انتظرونا في…»
-    ("vo_09", "PLUTO ERP SYSTEM.", 27.76, 29.70, 57.48),
+    # 30-second cut: the recording plays as recorded (its own pauses, no stretching), offset +0.10 s.
+    ("vo_01", "أنا بعت كام النهارده؟", 0.00, 1.55, 0.10),
+    ("vo_02", "والشهر ده دخلّي كام؟ وهل اللي كسبته غطّى مصاريف المحل؟", 2.50, 6.20, 2.60),
+    ("vo_03", "طب الموظفين… كل واحد سجّل كل حاجة؟ ولا في مبيعات راحت من غير ما تتحسب؟", 6.45, 11.32, 6.55),
+    ("vo_04", "والمخزون؟ أنا عندي عجز قد إيه؟ والفرق ده حصل منين؟", 11.45, 15.10, 11.55),
+    ("vo_05", "طب في الآخر… أنا كسبان فعلًا؟ ولا بخسر وأنا مش واخد بالي؟", 15.15, 19.10, 15.25),
+    ("vo_06", "هو أنا مش عارف أدير شغلي… ولا في حاجة بتحصل من ورايا وأنا مش شايفها؟", 19.20, 23.40, 19.30),
+    ("vo_07", "قريبًا… كل سؤال هيكون ليه إجابة.", 23.78, 26.48, 23.88),
+    ("vo_08", "انتظرونا في…", 26.48, 27.76, 26.58),
+    ("vo_09", "PLUTO ERP SYSTEM.", 27.76, 29.70, 27.86),
 ]
-# Cut points are the recording's own digital-silence joins; no line or pause is time-stretched.
+
+# Picture segments of the 30 s cut: [new_start, new_end, offset]; the shot design
+# (camera, acting, walk) is authored on a longer timebase and played at real speed:
+# t_design = t + offset. Same table is used by src/lib/time.ts via timeline.json.
+SEGMENTS = [
+    [0.00, 2.55, 1.90],    # 01 lock-up, face first
+    [2.55, 6.50, 2.65],    # 02 side track
+    [6.50, 11.50, 9.95],   # 03 three-quarter past a lit storefront
+    [11.50, 15.20, 21.95], # 05 face + keys insert (12.00-12.80)
+    [15.20, 19.25, 26.25], # 06 close, camera retreating
+    [19.25, 26.50, 29.20], # 07 closest + hold, «قريبًا…»
+    [26.50, 30.00, 29.50], # 09 black card
+]
 
 
 def extract_vo():
@@ -112,7 +124,7 @@ def street_bed():
     # distant shop neon / fridge hum, very low
     bed += 0.012 * np.sin(2 * np.pi * 100 * tt) + 0.006 * np.sin(2 * np.pi * 150 * tt)
     # car passing far behind during shot 03 (18.6s-22.8s), soft, no sharp onset
-    c0, c1 = 18.6, 22.8
+    c0, c1 = 8.65, 12.85
     m = (tt >= c0) & (tt < c1)
     u = (tt[m] - c0) / (c1 - c0)
     env = np.sin(np.pi * u) ** 2
@@ -122,12 +134,6 @@ def street_bed():
     # crossfade from brighter to darker (approaching -> leaving)
     car = (lo + mid * (1.2 - u)) * env
     bed[m] += car / np.max(np.abs(car)) * 0.55
-    # second, fainter one far away at 37-41s
-    c0, c1 = 36.8, 41.2
-    m = (tt >= c0) & (tt < c1)
-    u = (tt[m] - c0) / (c1 - c0)
-    car = lp(rng.standard_normal(m.sum()), 380) * np.sin(np.pi * u) ** 2
-    bed[m] += car / np.max(np.abs(car)) * 0.28
     bed = rms_norm(bed, -20)
     # gentle stereo decorrelation
     right = np.roll(bed, int(0.011 * SR)) * 0.96 + lp(rng.standard_normal(n), 200) * 0.002
@@ -163,11 +169,21 @@ def one_step(strength=1.0):
     return s
 
 
+def steps_30(design_steps):
+    out = []
+    for a, b, off in SEGMENTS[:-1]:
+        for st in design_steps:
+            n = st - off
+            if a <= n < b:
+                out.append(round(n, 3))
+    return out
+
+
 def footsteps(steps):
     n = int(DUR * SR)
     out = np.zeros(n)
     for i, st in enumerate(steps):
-        late = st > 47.5
+        late = st > 19.3
         strength = (0.85 + 0.25 * rng.random()) * (0.75 if late else 1.0)
         if i == len(steps) - 1:
             strength *= 0.7  # last step stays calm
@@ -245,20 +261,22 @@ def main():
     steps = step_times()
     timeline = {
         "fps": 30,
-        "durationInFrames": 1800,
+        "durationInFrames": 900,
         "vo": vo,
         "steps": steps,
+        "steps_audio": steps_30(steps),
+        "segments": SEGMENTS,
         "stems": {
             "street": street_bed(),
-            "footsteps": footsteps(steps),
+            "footsteps": footsteps(steps_30(steps)),
         },
         "sfx": [
-            {"id": "door_close", "file": door_close(), "start": 2.35, "gain_db": -16},
-            {"id": "lock_click", "file": lock_click(), "start": 2.80, "gain_db": -14},  # click lands at 3.10
-            {"id": "door_tug", "file": door_tug(), "start": 3.70, "gain_db": -17},
-            {"id": "keys_pre_cut", "file": keys_jingle("keys_pre_cut.wav", 5, 0.12, 0.7), "start": 33.80, "gain_db": -24},
-            {"id": "keys_flip", "file": keys_jingle("keys_flip.wav", 9, 0.22, 0.8), "start": 34.15, "gain_db": -20},
-            {"id": "keys_grip", "file": keys_jingle("keys_grip.wav", 3, 0.06, 0.5), "start": 50.30, "gain_db": -30},
+            {"id": "door_close", "file": door_close(), "start": 0.45, "gain_db": -16},
+            {"id": "lock_click", "file": lock_click(), "start": 0.90, "gain_db": -14},  # click lands at 1.20
+            {"id": "door_tug", "file": door_tug(), "start": 1.80, "gain_db": -17},
+            {"id": "keys_pre_cut", "file": keys_jingle("keys_pre_cut.wav", 5, 0.12, 0.7), "start": 11.85, "gain_db": -24},
+            {"id": "keys_flip", "file": keys_jingle("keys_flip.wav", 9, 0.22, 0.8), "start": 12.20, "gain_db": -20},
+            {"id": "keys_grip", "file": keys_jingle("keys_grip.wav", 3, 0.06, 0.5), "start": 21.10, "gain_db": -30},
         ],
     }
     with open(os.path.join(ROOT, "src", "timeline.json"), "w", encoding="utf-8") as f:

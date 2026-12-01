@@ -1,8 +1,14 @@
 import timeline from '../timeline.json';
 
 export const FPS = 30;
-export const TOTAL_FRAMES = 1800;
+export const TOTAL_FRAMES = 900; // 30.00 s
 export const TL = timeline;
+
+/** 30 s cut → shot-design timebase (played at real speed, offset per segment). */
+export const toDesign = (t: number) => {
+  for (const [a, b, off] of TL.segments) if (t >= a && t < b) return t + off;
+  return t + TL.segments[TL.segments.length - 1][2];
+};
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

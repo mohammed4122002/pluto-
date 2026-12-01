@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile, useCurrentFrame} from 'remotion';
 import footage from './footage.generated.json';
-import {bump, clamp, FPS, KEYS_INSERT, lerp, manX, ramp, SHOTS, TL, voActive, walkPhase} from './lib/time';
+import {bump, clamp, FPS, KEYS_INSERT, lerp, manX, ramp, SHOTS, TL, toDesign, voActive, walkPhase} from './lib/time';
 import {defaultPose, Keys, Man, mix, Pose} from './scene/Man';
 import {Cam, carSweepAt, lightsOn, storeColorAt, Street} from './scene/Street';
 import {EndCard} from './EndCard';
@@ -41,7 +41,7 @@ const camFor = (k: ShotKey, t: number): {cam: Cam; zoom: number; blur: number; h
     case 's01': {
       const s = 0.62;
       // face first (first two seconds), then open up so the hand on the lock reads in the same frame
-      const zoom = 1.28 + 0.06 * ramp(t, 0, 1.9) - 0.34 * ramp(t, 1.75, 2.7);
+      const zoom = 1.28 + 0.06 * ramp(t, 0, 1.9) - 0.34 * ramp(t, 2.3, 2.95);
       return {cam: {s, ax: 540, ay: 1900, camX: 330}, zoom, blur: 0, headY: 0};
     }
     case 's02': {
@@ -211,13 +211,14 @@ const KeysInsert: React.FC<{t: number}> = ({t}) => {
   );
 };
 
-const Scene: React.FC<{t: number}> = ({t}) => {
+const Scene: React.FC<{t: number; tc: number}> = ({t, tc}) => {
   const k = shotAt(t);
   if (k === 's09') return <EndCard t={t} />;
   if (k === 's05' && t >= KEYS_INSERT[0] && t < KEYS_INSERT[1]) return <KeysInsert t={t} />;
   const plate = PLATES[k];
   if (plate && have(plate)) {
-    const startFrame = Math.round(SHOTS[k === 's08' ? 's07' : k][0] * FPS);
+    // frame (in the 30 s cut) where this plate's own 0 s would fall
+    const startFrame = Math.round((tc - (t - SHOTS[k === 's08' ? 's07' : k][0])) * FPS);
     return (
       <AbsoluteFill>
         <Sequence from={startFrame} layout="none">
@@ -255,15 +256,15 @@ const dbToGain = (db: number) => Math.pow(10, db / 20);
 
 const streetDb = (t: number) => {
   const v = voActive(t);
-  let db = lerp(-9, -18, v); // 14-20 dB under the VO while a question plays
-  db -= 2 * ramp(t, 40, 47.5); // closer, quieter in the last questions
-  db -= 3 * bump(t, 49.8, 49.95, 50.1, 50.35); // street eases on the pause after «اتسرقت»
-  db = lerp(db, -60, ramp(t, 55.2, 56)); // near-silence by 56.0
-  return t >= 56 ? -120 : db;
+  let db = lerp(-9, -18, v); // 14-20 dB under the VO while a line plays
+  db -= 2 * ramp(t, 15.2, 19.25); // closer, quieter in the last questions
+  db -= 3 * bump(t, 20.7, 20.8, 21.0, 21.2); // street eases on the pause in line 6
+  db = lerp(db, -60, ramp(t, 25.7, 26.5)); // near-silence at the cut to black
+  return t >= 26.5 ? -120 : db;
 };
 const stepsDb = (t: number) => {
   const v = voActive(t);
-  return t >= 56 ? -120 : lerp(-11, -16, v) - 2 * ramp(t, 47.5, 52.5);
+  return t >= 26.5 ? -120 : lerp(-11, -16, v) - 2 * ramp(t, 19.25, 23.5);
 };
 
 const AudioMix: React.FC = () => (
@@ -285,11 +286,12 @@ const AudioMix: React.FC = () => (
 
 export const Teaser: React.FC = () => {
   const frame = useCurrentFrame();
-  const t = frame / FPS;
+  const tc = frame / FPS; // time in the 30 s cut
+  const t = toDesign(tc); // shot-design time
   const endCard = t >= SHOTS.s09[0];
   return (
     <AbsoluteFill style={{background: '#000'}}>
-      <Scene t={t} />
+      <Scene t={t} tc={tc} />
       {!endCard && <Film frame={frame} />}
       <AudioMix />
     </AbsoluteFill>
