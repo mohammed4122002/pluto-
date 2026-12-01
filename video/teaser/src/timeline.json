@@ -267,6 +267,100 @@
       "file": "audio/keys_grip.wav",
       "start": 21.1,
       "gain_db": -30
+    },
+    {
+      "id": "whoosh_0",
+      "file": "audio/whoosh.wav",
+      "start": 2.25,
+      "gain_db": -27
+    },
+    {
+      "id": "whoosh_1",
+      "file": "audio/whoosh.wav",
+      "start": 6.2,
+      "gain_db": -27
+    },
+    {
+      "id": "whoosh_2",
+      "file": "audio/whoosh.wav",
+      "start": 11.2,
+      "gain_db": -27
+    },
+    {
+      "id": "whoosh_3",
+      "file": "audio/whoosh.wav",
+      "start": 14.9,
+      "gain_db": -27
+    },
+    {
+      "id": "whoosh_4",
+      "file": "audio/whoosh.wav",
+      "start": 18.95,
+      "gain_db": -27
+    },
+    {
+      "id": "pop_0",
+      "file": "audio/pop.wav",
+      "start": 0.7,
+      "gain_db": -25
+    },
+    {
+      "id": "pop_1",
+      "file": "audio/pop.wav",
+      "start": 4.2,
+      "gain_db": -25
+    },
+    {
+      "id": "pop_2",
+      "file": "audio/pop.wav",
+      "start": 12.9,
+      "gain_db": -25
+    },
+    {
+      "id": "pop_3",
+      "file": "audio/pop.wav",
+      "start": 16.4,
+      "gain_db": -25
+    },
+    {
+      "id": "pop_4",
+      "file": "audio/pop.wav",
+      "start": 21.0,
+      "gain_db": -25
+    },
+    {
+      "id": "pop_5",
+      "file": "audio/pop.wav",
+      "start": 24.6,
+      "gain_db": -25
+    },
+    {
+      "id": "heartbeat",
+      "file": "audio/heartbeat.wav",
+      "start": 21.0,
+      "gain_db": -16,
+      "dur": 3.0
+    },
+    {
+      "id": "riser",
+      "file": "audio/riser.wav",
+      "start": 24.6,
+      "gain_db": -24,
+      "dur": 1.95
+    },
+    {
+      "id": "boom",
+      "file": "audio/boom.wav",
+      "start": 26.5,
+      "gain_db": -13,
+      "dur": 2.3
+    },
+    {
+      "id": "shimmer",
+      "file": "audio/shimmer.wav",
+      "start": 27.86,
+      "gain_db": -23,
+      "dur": 1.7
     }
   ]
 }

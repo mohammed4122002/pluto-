@@ -255,6 +255,74 @@ def keys_jingle(name, count, spread, level):
     return write(name, buf / np.max(np.abs(buf)) * level)
 
 
+# ---------------------------------------------------------------- design FX
+def whoosh(name="whoosh.wav", dur=0.45):
+    n = int(dur * SR)
+    tt = t(n)
+    env = np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 2.2
+    x = rng.standard_normal(n) * env
+    # sweep: blend from dark to bright band as it passes
+    lo = bp(x, 200, 1200)
+    hi = bp(x, 1200, 5000)
+    w = np.clip(tt / dur, 0, 1)
+    y = lo * (1 - w) + hi * w * 0.6
+    return write(name, y / np.max(np.abs(y)) * 0.7)
+
+
+def pop(name="pop.wav"):
+    n = int(0.18 * SR)
+    tt = t(n)
+    f = 900 * np.exp(-tt / 0.03) + 420
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    y = np.sin(ph) * np.exp(-tt / 0.035)
+    y += bp(rng.standard_normal(n), 2000, 6000) * np.exp(-tt / 0.004) * 0.3
+    return write(name, y / np.max(np.abs(y)) * 0.7)
+
+
+def heartbeat(name="heartbeat.wav", beats=3, period=0.82):
+    n = int((beats * period + 0.4) * SR)
+    y = np.zeros(n)
+    k = int(0.25 * SR)
+    tt = t(k)
+    thump = np.sin(2 * np.pi * 52 * tt) * np.exp(-tt / 0.07) + lp(rng.standard_normal(k), 120) * np.exp(-tt / 0.04) * 0.6
+    for b in range(beats):
+        place(y, thump, b * period)
+        place(y, thump * 0.65, b * period + 0.22)
+    return write(name, y / np.max(np.abs(y)) * 0.8)
+
+
+def riser(name="riser.wav", dur=1.9):
+    n = int(dur * SR)
+    tt = t(n)
+    u = tt / dur
+    f = 140 + 520 * u ** 2
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = (np.sin(ph) + 0.5 * np.sin(2 * ph * 1.003)) * u ** 1.6
+    air = bp(rng.standard_normal(n), 1500, 7000) * u ** 2.4 * 0.35
+    y = (tone * 0.5 + air) * (1 - np.clip((u - 0.97) / 0.03, 0, 1))
+    return write(name, y / np.max(np.abs(y)) * 0.7)
+
+
+def boom(name="boom.wav", dur=2.2):
+    n = int(dur * SR)
+    tt = t(n)
+    f = 38 + 50 * np.exp(-tt / 0.12)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    y = np.sin(ph) * np.exp(-tt / 0.6)
+    y += lp(rng.standard_normal(n), 300) * np.exp(-tt / 0.15) * 0.5
+    y += bp(rng.standard_normal(n), 3000, 9000) * np.exp(-tt / 0.02) * 0.15
+    return write(name, y / np.max(np.abs(y)) * 0.85)
+
+
+def shimmer(name="shimmer.wav", dur=1.6):
+    n = int(dur * SR)
+    buf = np.zeros(n)
+    for i, f0 in enumerate([1318.5, 1567.98, 1975.5, 2637.0, 3135.9]):
+        place(buf, metal_ting(f0, 1.2, 0.35) * (0.8 - i * 0.1), i * 0.06)
+    buf = hp(buf, 900)
+    return write(name, buf / np.max(np.abs(buf)) * 0.6)
+
+
 def main():
     os.makedirs(AUD, exist_ok=True)
     vo = extract_vo()
@@ -277,6 +345,13 @@ def main():
             {"id": "keys_pre_cut", "file": keys_jingle("keys_pre_cut.wav", 5, 0.12, 0.7), "start": 11.85, "gain_db": -24},
             {"id": "keys_flip", "file": keys_jingle("keys_flip.wav", 9, 0.22, 0.8), "start": 12.20, "gain_db": -20},
             {"id": "keys_grip", "file": keys_jingle("keys_grip.wav", 3, 0.06, 0.5), "start": 21.10, "gain_db": -30},
+            # design FX for the captions / thought bubbles / transitions (kept well under the VO)
+            *[{"id": f"whoosh_{i}", "file": whoosh(), "start": round(c - 0.3, 2), "gain_db": -27} for i, c in enumerate([2.55, 6.50, 11.50, 15.20, 19.25])],
+            *[{"id": f"pop_{i}", "file": pop(), "start": c, "gain_db": -25} for i, c in enumerate([0.70, 4.20, 12.90, 16.40, 21.00, 24.60])],
+            {"id": "heartbeat", "file": heartbeat(), "start": 21.0, "gain_db": -16, "dur": 3.0},
+            {"id": "riser", "file": riser(), "start": 24.60, "gain_db": -24, "dur": 1.95},
+            {"id": "boom", "file": boom(), "start": 26.50, "gain_db": -13, "dur": 2.3},
+            {"id": "shimmer", "file": shimmer(), "start": 27.86, "gain_db": -23, "dur": 1.7},
         ],
     }
     with open(os.path.join(ROOT, "src", "timeline.json"), "w", encoding="utf-8") as f:

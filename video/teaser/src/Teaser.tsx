@@ -5,6 +5,9 @@ import {bump, clamp, FPS, KEYS_INSERT, lerp, manX, ramp, SHOTS, TL, toDesign, vo
 import {defaultPose, Keys, Man, mix, Pose} from './scene/Man';
 import {Cam, carSweepAt, lightsOn, storeColorAt, Street} from './scene/Street';
 import {EndCard} from './EndCard';
+import {Captions} from './Captions';
+import {ThoughtBubble} from './ThoughtBubble';
+import {cutPunch, FX} from './FX';
 import {Film} from './Film';
 
 
@@ -211,6 +214,18 @@ const KeysInsert: React.FC<{t: number}> = ({t}) => {
   );
 };
 
+/** head centre / top / radius on screen, for the thought bubbles */
+const headOnScreen = (t: number) => {
+  const k = shotAt(t);
+  if (k === 's09' || (k === 's05' && t >= KEYS_INSERT[0] && t < KEYS_INSERT[1])) return null;
+  const {cam, zoom} = camFor(k, t);
+  const X = manX(t);
+  const fx = cam.ax + (X - cam.camX) * cam.s;
+  const faceX = fx + (220 - 260) * cam.s;
+  const faceY = cam.ay + (250 - 2540) * cam.s;
+  return {x: faceX, top: faceY + (40 - 250) * cam.s * zoom, r: 150 * cam.s * zoom};
+};
+
 const Scene: React.FC<{t: number; tc: number}> = ({t, tc}) => {
   const k = shotAt(t);
   if (k === 's09') return <EndCard t={t} />;
@@ -272,7 +287,7 @@ const AudioMix: React.FC = () => (
     <Audio src={staticFile(TL.stems.street)} volume={(f) => dbToGain(streetDb(f / FPS))} />
     <Audio src={staticFile(TL.stems.footsteps)} volume={(f) => dbToGain(stepsDb(f / FPS))} />
     {TL.sfx.map((s) => (
-      <Sequence key={s.id} from={Math.round(s.start * FPS)} durationInFrames={60} layout="none">
+      <Sequence key={s.id} from={Math.round(s.start * FPS)} durationInFrames={Math.round(((s as {dur?: number}).dur ?? 2) * FPS)} layout="none">
         <Audio src={staticFile(s.file)} volume={dbToGain(s.gain_db)} />
       </Sequence>
     ))}
@@ -289,10 +304,16 @@ export const Teaser: React.FC = () => {
   const tc = frame / FPS; // time in the 30 s cut
   const t = toDesign(tc); // shot-design time
   const endCard = t >= SHOTS.s09[0];
+  const head = headOnScreen(t);
   return (
     <AbsoluteFill style={{background: '#000'}}>
-      <Scene t={t} tc={tc} />
+      <AbsoluteFill style={{transform: `scale(${cutPunch(tc)})`}}>
+        <Scene t={t} tc={tc} />
+      </AbsoluteFill>
+      {!endCard && <FX tc={tc} />}
+      {!endCard && head && <ThoughtBubble t={tc} headX={head.x} headTop={head.top} headR={head.r} />}
       {!endCard && <Film frame={frame} />}
+      {!endCard && <Captions t={tc} />}
       <AudioMix />
     </AbsoluteFill>
   );
